@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Betsy vs H100 — Photonic Reservoir vs Digital AI Accelerator</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,500;1,300&display=swap');
+
+:root {
+  --bg:         #07080c;
+  --betsy-col:  #4fc3f7;
+  --betsy-glow: rgba(79,195,247,0.4);
+  --h100-col:   #76ff03;
+  --h100-glow:  rgba(118,255,3,0.35);
+  --gold:       #c9a84c;
+  --kill:       #ff3333;
+  --warn:       #ffaa00;
+  --text:       #8ca0b0;
+  --text-hi:    #c8dce8;
+  --dim:        #2e3c46;
+  --border:     #18222a;
+  --panel:      #0b0e14;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'IBM Plex Mono', monospace;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+body::after {
+  content:''; position:fixed; inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.022'/%3E%3C/svg%3E");
+  pointer-events:none; z-index:999;
+}
+
+/* ── Header ── */
+.hdr {
+  padding: 1.6rem 1.2rem 0.8rem;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+}
+.hdr h1 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(1.6rem, 5vw, 3rem);
+  letter-spacing: 0.18em;
+  color: var(--text-hi);
+  line-height: 1;
+  margin-bottom: 0.35rem;
+}
+.hdr h1 .b { color: var(--betsy-col); }
+.hdr h1 .h { color: var(--h100-col); }
+.hdr .sub {
+  font-size: 0.58rem; letter-spacing: 0.2em;
+  text-transform: uppercase; color: var(--dim);
+}
+.hdr .context {
+  font-size: 0.55rem; color: var(--dim);
+  margin-top: 0.3rem; font-style: italic;
+  letter-spacing: 0.05em;
+}
+
+/* ── Scenario banner ── */
+.scenario {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  padding: 0.55rem 1.2rem;
+  display: flex; align-items: center;
+  gap: 1rem; flex-wrap: wrap;
+  font-size: 0.56rem; letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.scenario .label { color: var(--dim); }
+.scenario .task { color: var(--gold); }
+.scenario .note { color: var(--dim); font-style: italic; text-transform: none; letter-spacing: 0.05em; margin-left: auto; }
+
+/* ── Main grid ── */
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--border);
+  min-height: 60vh;
+}
+
+.side {
+  background: var(--bg);
+  display: flex; flex-direction: column;
+}
+
+/* ── Side header ── */
+.side-hdr {
+  padding: 0.9rem 1rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+.side-hdr .chip-name {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(1.2rem, 3vw, 2rem);
+  letter-spacing: 0.15em;
+  line-height: 1;
+  margin-bottom: 0.22rem;
+}
+.betsy-side .chip-name { color: var(--betsy-col); text-shadow: 0 0 20px var(--betsy-glow); }
+.h100-side  .chip-name { color: var(--h100-col);  text-shadow: 0 0 20px var(--h100-glow); }
+.side-hdr .chip-sub {
+  font-size: 0.55rem; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--dim);
+}
+
+/* ── Canvas ── */
+.side canvas {
+  display: block; width: 100%;
+}
+
+/* ── Metrics strip ── */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px; background: var(--border);
+  border-top: 1px solid var(--border);
+}
+.metric {
+  background: var(--panel);
+  padding: 0.5rem 0.6rem;
+  text-align: center;
+}
+.metric .m-val {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(1rem, 2.5vw, 1.5rem);
+  letter-spacing: 0.08em;
+  line-height: 1;
+  margin-bottom: 0.18rem;
+}
+.betsy-side .metric .m-val { color: var(--betsy-col); }
+.h100-side  .metric .m-val { color: var(--h100-col); }
+.metric .m-val.warn { color: var(--warn) !important; }
+.metric .m-val.kill { color: var(--kill) !important; }
+.metric .m-val.go   { color: #00ff88 !important; }
+.metric .m-label {
+  font-size: 0.48rem; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--dim);
+}
+
+/* ── Signal flow ── */
+.signal-section {
+  padding: 0.55rem 0.8rem 0.5rem;
+  border-top: 1px solid var(--border);
+  background: rgba(0,0,0,0.3);
+}
+.signal-label {
+  font-size: 0.5rem; letter-spacing: 0.15em;
+  text-transform: uppercase; color: var(--dim);
+  margin-bottom: 0.3rem;
+  display: flex; justify-content: space-between;
+}
+.signal-label .hi { color: var(--text-hi); }
+
+/* ── Bottom comparison table ── */
+.comparison-table {
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  padding: 0.8rem 1.2rem;
+}
+.comparison-table h3 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 0.85rem; letter-spacing: 0.2em;
+  color: var(--text-hi); margin-bottom: 0.65rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--border);
+}
+.ct-row {
+  display: grid;
+  grid-template-columns: 160px 1fr 1fr;
+  gap: 0.5rem;
+  padding: 0.32rem 0;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+  font-size: 0.57rem;
+  align-items: center;
+}
+.ct-row:last-child { border-bottom: none; }
+.ct-dim { color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.52rem; }
+.ct-b { color: var(--betsy-col); }
+.ct-h { color: var(--h100-col); }
+.ct-b.adv { font-weight: 500; }
+.ct-h.adv { font-weight: 500; }
+.ct-note { font-style: italic; color: var(--dim); font-size: 0.5rem; }
+
+/* ── Controls ── */
+.controls {
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  padding: 0.55rem 1rem;
+  display: flex; gap: 0.5rem;
+  justify-content: center; flex-wrap: wrap;
+}
+button {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.55rem; letter-spacing: 0.1em;
+  padding: 0.35rem 0.8rem;
+  cursor: pointer; text-transform: uppercase;
+  transition: all 0.15s;
+}
+button:hover, button.active {
+  border-color: rgba(79,195,247,0.4);
+  color: var(--betsy-col);
+  background: rgba(79,195,247,0.05);
+}
+button.h-btn { border-color: rgba(118,255,3,0.25); color: var(--h100-col); }
+button.h-btn:hover { background: rgba(118,255,3,0.05); }
+button.go-btn { border-color: rgba(0,255,136,0.4); color: #00ff88; }
+button.go-btn:hover { background: rgba(0,255,136,0.05); }
+
+/* ── Tooltip ── */
+#tip {
+  position:fixed; z-index:300;
+  background:rgba(7,8,12,0.97);
+  border:1px solid var(--border);
+  color:var(--text);
+  font-family:'IBM Plex Mono',monospace;
+  font-size:0.58rem; padding:0.38rem 0.6rem;
+  pointer-events:none; opacity:0;
+  transition:opacity 0.12s;
+  max-width:200px; line-height:1.65;
+}
+
+/* ── Live badge ── */
+.live { color: #00ff88; animation: blink 1.5s step-end infinite; font-size:0.5rem; }
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.2}}
+
+@media(max-width:640px){
+  .compare { grid-template-columns: 1fr; }
+  .ct-row { grid-template-columns: 120px 1fr 1fr; font-size:0.5rem; }
+  .ct-dim { font-size:0.46rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="hdr">
+  <h1><span class="b">BETSY</span> &nbsp;vs&nbsp; <span class="h">NVIDIA H100</span></h1>
+  <div class="sub">Photonic Reservoir · Classical Wave Physics &nbsp;↔&nbsp; Digital AI Accelerator · CMOS VLSI</div>
+  <div class="context">Task: nonlinear channel equalization on a free-space optical link under atmospheric turbulence — the Betsy P3 benchmark applied as a shared reference problem</div>
+</div>
+
+<!-- Scenario -->
+<div class="scenario">
+  <span class="label">Scenario</span>
+  <span class="task">6U CubeSat · 500km LEO · 1–10 Gbps optical downlink · Kolmogorov turbulence · real-time equalization</span>
+  <span class="note">Betsy: speculative (TRL 1–2) · H100: production silicon (TRL 9)</span>
+</div>
+
+<!-- Side by side -->
+<div class="compare">
+
+  <!-- BETSY -->
+  <div class="side betsy-side">
+    <div class="side-hdr">
+      <div class="chip-name">BETSY</div>
+      <div class="chip-sub">Plano-Hemispherical Optical Reservoir · CVD Diamond · 25–30mm · 1550nm</div>
+    </div>
+    <canvas id="betsyC" height="280"></canvas>
+    <div class="metrics">
+      <div class="metric"><div class="m-val go" id="bPower">~0.6W</div><div class="m-label">System power</div></div>
+      <div class="metric"><div class="m-val go" id="bLatency">~100ns</div><div class="m-label">Inference (comb)</div></div>
+      <div class="metric"><div class="m-val go" id="bRad">NONE</div><div class="m-label">Cavity rad. damage</div></div>
+    </div>
+    <div class="signal-section">
+      <div class="signal-label">Signal flow — input → cavity → readout <span class="hi live">● LIVE</span></div>
+      <canvas id="bSignalC" height="50"></canvas>
+    </div>
+  </div>
+
+  <!-- H100 -->
+  <div class="side h100-side">
+    <div class="side-hdr">
+      <div class="chip-name">NVIDIA H100 SXM</div>
+      <div class="chip-sub">Hopper Architecture · 80GB HBM3 · 4nm TSMC · 700W TDP · 814mm²</div>
+    </div>
+    <canvas id="h100C" height="280"></canvas>
+    <div class="metrics">
+      <div class="metric"><div class="m-val kill" id="hPower">700W</div><div class="m-label">System power</div></div>
+      <div class="metric"><div class="m-val" id="hLatency">~1–10μs</div><div class="m-label">Inference (kernel)</div></div>
+      <div class="metric"><div class="m-val warn" id="hRad">DEGRADES</div><div class="m-label">Radiation tolerance</div></div>
+    </div>
+    <div class="signal-section">
+      <div class="signal-label">Signal flow — memory → SM → tensor cores → output <span class="hi live">● LIVE</span></div>
+      <canvas id="hSignalC" height="50"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<!-- Controls -->
+<div class="controls">
+  <button class="active" id="btnIdle" onclick="setScenario('idle')">Idle</button>
+  <button id="btnInfer" onclick="setScenario('infer')">Run Inference</button>
+  <button id="btnTurb" onclick="setScenario('turb')">Turbulence Burst</button>
+  <button id="btnRad" onclick="setScenario('rad')">Radiation Event</button>
+  <button class="go-btn" onclick="setScenario('compare')">Full Comparison</button>
+</div>
+
+<!-- Comparison table -->
+<div class="comparison-table">
+  <h3>Architecture Comparison — Engineering Perspective</h3>
+
+  <div class="ct-row">
+    <span class="ct-dim">Compute paradigm</span>
+    <span class="ct-b adv">Analog photonic reservoir — physical dynamics, only decoder trained</span>
+    <span class="ct-h">Digital GEMM — programmed matrix multiply, all weights stored</span>
+  </div>
+  <div class="ct-row">
+    <span class="ct-dim">Power (system)</span>
+    <span class="ct-b adv">~0.6–1.2W (laser + readout + decoder)</span>
+    <span class="ct-h">700W TDP + ~400W cooling overhead</span>
+  </div>
+  <div class="ct-row">
+    <span class="ct-dim">Cavity / die power</span>
+    <span class="ct-b adv">0W — passive diamond cavity</span>
+    <span class="ct-h">700W continuous</span>
+  </div>
+  <div class="ct-row">
+    <span class="ct-dim">Inference latency</span>
+    <span class="ct-b">~5μs (sequential) · ~100ns (comb)</span>
+    <span class="ct-h adv">~1–10μs (kernel launch + compute)</span>
+  </div>
+  <div class="ct-row">
+    <span class="ct-dim">Mass (compute unit)</span>
+    <span class="ct-b adv">~0.1g (diamond hemisphere)</span>
+    <span class="ct-h">~2.3kg (H100 SXM module)</span>
+  </div>
+  <div class="ct-row">
+    <span class="ct-dim">Volume</span>
+    <span class="ct-b adv">~0.5U in a 6U CubeSat</span>
+    <span class="ct-h">Full server board — incompatible with CubeSat</span>
+  </div>
+  <div class="ct-row">
+    <span class="ct-dim">Radiation hardness</span>
+    <span class="ct-b adv">Diamond cavity: immune · photons accumulate no damage</span>
+    <span class="ct-h">CMOS degrades under proton/neutron flux — requires rad-hard variant</span>
+  </div>
+  <div class="ct-row">
+    <span class="ct-dim">Thermal management</span>
+    <span class="ct-b adv">Diamond: highest thermal conductivity of any solid (2000 W/m·K)</span>
+    <span class="ct-h">Requires active liquid cooling — problematic in space</span>
+  </div>
+  <div class="ct-row">
+    <span class="ct-dim">Weight storage</span>
+    <span class="ct-b">Option C (ferroelectric) — unspecified · Option A: external decoder</span>
+    <span class="ct-h adv">80GB HBM3 — full model weights, arbitrary precision</span>
+  </div>
+  <div class="ct-row">
+    <span class="ct-dim">Task flexibility</span>
+    <span class="ct-b">Reservoir computing only — analog, continuous · no discrete logic</span>
+    <span class="ct-h adv">General purpose — any differentiable model</span>
+  </div>
+  <div class="ct-row">
+    <span class="ct-dim">Programmability</span>
+    <span class="ct-b">Scatterer geometry + graphene bias — limited, slow</span>
+    <span class="ct-h adv">Fully programmable — any architecture, any precision</span>
+  </div>
+  <div class="ct-row">
+    <span class="ct-dim">Training</span>
+    <span class="ct-b adv">Only linear decoder trained — trivial compute requirement</span>
+    <span class="ct-h">Full backpropagation — requires significant compute + memory</span>
+  </div>
+  <div class="ct-row">
+    <span class="ct-dim">Fabrication readiness</span>
+    <span class="ct-b warn">TRL 1–2 · multiple absent capabilities · rim bonding unsolved</span>
+    <span class="ct-h adv">TRL 9 · production silicon · millions deployed</span>
+  </div>
+  <div class="ct-row">
+    <span class="ct-dim">Cost</span>
+    <span class="ct-b adv">~$200 (P0 model) → unknown (H-track)</span>
+    <span class="ct-h">~$30,000–$40,000 per H100</span>
+  </div>
+  <div class="ct-row">
+    <span class="ct-dim">Best use case</span>
+    <span class="ct-b adv">Power-constrained · radiation environment · real-time analog · no silicon survives</span>
+    <span class="ct-h adv">General AI · large models · training · maximum accuracy · ground-based</span>
+  </div>
+  <div class="ct-row">
+    <span class="ct-dim" style="color:var(--warn)">Honest verdict</span>
+    <span class="ct-b" style="color:var(--warn)">Speculative. Physics does not obviously say no. T2 simulation will say something definitive.</span>
+    <span class="ct-h adv">Works. Deployed at scale. The standard to beat.</span>
+  </div>
+</div>
+
+<div id="tip"></div>
+
+<script>
+// ── Canvas setup ───────────────────────────────────────────────
+const bC    = document.getElementById('betsyC');
+const bctx  = bC.getContext('2d');
+const hC    = document.getElementById('h100C');
+const hctx  = hC.getContext('2d');
+const bsC   = document.getElementById('bSignalC');
+const bsctx = bsC.getContext('2d');
+const hsC   = document.getElementById('hSignalC');
+const hsctx = hsC.getContext('2d');
+
+function sizeCanvases(){
+  const w = bC.parentElement.clientWidth;
+  bC.width = w; bC.height = Math.round(w * 0.62);
+  hC.width = w; hC.height = Math.round(w * 0.62);
+  bsC.width = bsC.parentElement.clientWidth - 12; bsC.height = 50;
+  hsC.width = hsC.parentElement.clientWidth - 12; hsC.height = 50;
+}
+sizeCanvases();
+window.addEventListener('resize', sizeCanvases);
+
+// ── State ──────────────────────────────────────────────────────
+let scenario = 'idle';
+let frame = 0;
+let radEvent = false, radTimer = 0;
+let turbLevel = 0, turbTarget = 0;
+let bPhotons = [], hPackets = [];
+let bPower = 0.6, hActive = false;
+let sweepStep = 0, sweepTimer = 0;
+let skinSignals = new Array(24).fill(0);
+// H100 heatmap — needs smRows*smCols = 5*8 = 40 entries
+let heatMap = Array.from({length:40}, () => new Array(8).fill(0));
+
+// ── Betsy photon ───────────────────────────────────────────────
+class BPhoton {
+  constructor(x,y,vx,vy,col,speed){
+    this.x=x; this.y=y; this.vx=vx||0; this.vy=vy||0;
+    this.col=col||'rgb(79,195,247)'; this.speed=speed||2.2;
+    this.trail=[[x,y]]; this.age=0; this.maxAge=180+Math.random()*100;
+    this.alive=true;
+  }
+  step(CX,CY,R,BASE_Y){
+    this.age++;
+    if(this.age>this.maxAge){this.alive=false;return;}
+    const nx=this.x+this.vx, ny=this.y+this.vy;
+    if(ny>=BASE_Y&&this.vy>0){
+      this.vy=-Math.abs(this.vy)*0.985; this.y=BASE_Y-1;
+      this.trail.push([this.x,BASE_Y]); return;
+    }
+    const dx=nx-CX, dy=ny-CY;
+    if(Math.sqrt(dx*dx+dy*dy)>=R-2&&ny<=CY){
+      const px=this.x-CX, py=this.y-CY, len=Math.sqrt(px*px+py*py);
+      const nx_=px/len, ny_=py/len, dot=this.vx*nx_+this.vy*ny_;
+      this.vx=(this.vx-2*dot*nx_)*0.988;
+      this.vy=(this.vy-2*dot*ny_)*0.988;
+      // Update skin
+      const hitA=Math.atan2(-(this.y-CY),(this.x-CX));
+      const idx=Math.floor((hitA/Math.PI+1)*skinSignals.length/2);
+      if(idx>=0&&idx<skinSignals.length)
+        skinSignals[idx]=Math.min(1,skinSignals[idx]+0.6);
+      this.trail.push([this.x,this.y]); return;
+    }
+    if(ny>BASE_Y+6){this.alive=false;return;}
+    this.x=nx; this.y=ny;
+    this.trail.push([this.x,this.y]);
+    if(this.trail.length>60)this.trail.shift();
+  }
+  draw(ctx){
+    if(this.trail.length<2)return;
+    ctx.beginPath();
+    ctx.moveTo(this.trail[0][0],this.trail[0][1]);
+    for(let i=1;i<this.trail.length;i++)ctx.lineTo(this.trail[i][0],this.trail[i][1]);
+    const alpha=this.alive?0.6:0.1;
+    ctx.strokeStyle=this.col.replace('rgb','rgba').replace(')',`,${alpha})`);
+    ctx.lineWidth=1.2; ctx.shadowBlur=5; ctx.shadowColor=this.col;
+    ctx.stroke(); ctx.shadowBlur=0;
+    if(this.alive){
+      ctx.beginPath(); ctx.arc(this.x,this.y,2,0,Math.PI*2);
+      ctx.fillStyle=this.col; ctx.shadowBlur=7; ctx.shadowColor=this.col;
+      ctx.fill(); ctx.shadowBlur=0;
+    }
+  }
+}
+
+// ── Draw Betsy ─────────────────────────────────────────────────
+function drawBetsy(){
+  const W=bC.width, H=bC.height;
+  bctx.clearRect(0,0,W,H);
+  bctx.fillStyle='#07080c'; bctx.fillRect(0,0,W,H);
+
+  const CX=W/2, CY=H*0.60, R=Math.min(W*0.36, H*0.52);
+  const BASE_Y=CY, SKIN_R=R+R*0.09;
+  const CELL_R=Math.max(4,R*0.055);
+  const LASER_X=CX-R*0.1;
+  const fs=Math.max(7,R*0.046);
+
+  // Ambient
+  const amb=bctx.createRadialGradient(CX,CY-R*0.3,5,CX,CY,R);
+  amb.addColorStop(0,'rgba(79,195,247,0.04)');
+  amb.addColorStop(1,'rgba(0,0,0,0)');
+  bctx.fillStyle=amb; bctx.fillRect(0,0,W,H);
+
+  // Skin layer
+  const N_SKIN=24;
+  bctx.beginPath(); bctx.arc(CX,CY,SKIN_R,Math.PI,0);
+  bctx.strokeStyle='rgba(123,104,238,0.18)'; bctx.lineWidth=1;
+  bctx.setLineDash([3,5]); bctx.stroke(); bctx.setLineDash([]);
+  for(let i=0;i<N_SKIN;i++){
+    const a=Math.PI*i/(N_SKIN-1);
+    const ox=CX+SKIN_R*Math.cos(Math.PI-a), oy=CY-SKIN_R*Math.sin(a);
+    const sig=skinSignals[i]||0;
+    bctx.beginPath(); bctx.arc(ox,oy,sig>0.1?3:1.5,0,Math.PI*2);
+    bctx.fillStyle=`rgba(184,168,255,${0.15+sig*0.8})`;
+    if(sig>0.2){bctx.shadowBlur=8*sig; bctx.shadowColor='rgba(123,104,238,0.7)';}
+    bctx.fill(); bctx.shadowBlur=0;
+    skinSignals[i]=Math.max(0,sig-0.02);
+  }
+
+  // Honeycomb (simplified grid)
+  const cols=Math.floor(R/(CELL_R*1.6));
+  for(let q=-cols;q<=cols;q++)
+    for(let r_=-cols;r_<=cols;r_++){
+      const x=CX+CELL_R*1.78*q;
+      const y=CY-CELL_R*Math.sqrt(3)*(r_+q*0.5);
+      const dx=x-CX, dy=y-CY;
+      if(Math.sqrt(dx*dx+dy*dy)<R-CELL_R*2&&y<CY-4){
+        const active = scenario!=='idle' && Math.random()<0.015;
+        bctx.beginPath();
+        for(let i=0;i<6;i++){
+          const a=Math.PI/6+i*Math.PI/3;
+          const hx=x+CELL_R*0.84*Math.cos(a), hy=y+CELL_R*0.84*Math.sin(a);
+          i===0?bctx.moveTo(hx,hy):bctx.lineTo(hx,hy);
+        }
+        bctx.closePath();
+        bctx.fillStyle=active?'rgba(42,157,143,0.55)':'rgba(42,157,143,0.07)';
+        bctx.fill();
+      }
+    }
+
+  // Scatterers
+  const scatN=10;
+  for(let i=0;i<scatN;i++){
+    const a=i*Math.PI/scatN+0.3;
+    const rr=R*(0.3+((i*0.618)%0.55));
+    const sx=CX+rr*Math.cos(Math.PI+a), sy=CY-rr*Math.sin(a);
+    if(sy<CY-6){
+      bctx.beginPath(); bctx.arc(sx,sy,R*0.02,0,Math.PI*2);
+      bctx.fillStyle='rgba(231,111,81,0.55)';
+      bctx.shadowBlur=5; bctx.shadowColor='rgba(231,111,81,0.5)';
+      bctx.fill(); bctx.shadowBlur=0;
+    }
+  }
+
+  // Diamond edge
+  bctx.beginPath(); bctx.arc(CX,CY,R,Math.PI,0);
+  bctx.strokeStyle='rgba(212,240,255,0.75)'; bctx.lineWidth=2;
+  bctx.shadowBlur=14; bctx.shadowColor='rgba(79,195,247,0.5)';
+  bctx.stroke(); bctx.shadowBlur=0;
+
+  // Gold base
+  const gg=bctx.createLinearGradient(CX-R,BASE_Y,CX+R,BASE_Y+2);
+  gg.addColorStop(0,'rgba(110,80,15,0.2)');
+  gg.addColorStop(0.5,'rgba(240,204,112,0.88)');
+  gg.addColorStop(1,'rgba(110,80,15,0.2)');
+  bctx.fillStyle=gg; bctx.fillRect(CX-R,BASE_Y-1,R*2,4);
+  bctx.beginPath(); bctx.moveTo(CX-R,BASE_Y); bctx.lineTo(CX+R,BASE_Y);
+  bctx.strokeStyle='rgba(240,204,112,0.85)'; bctx.lineWidth=1.5;
+  bctx.shadowBlur=8; bctx.shadowColor='rgba(201,168,76,0.6)';
+  bctx.stroke(); bctx.shadowBlur=0;
+
+  // Laser
+  if(scenario!=='idle'){
+    const pulse=0.5+0.5*Math.sin(frame*0.12);
+    const laserCol=scenario==='turb'?`rgba(255,170,0,${0.5+pulse*0.35})`:`rgba(255,85,85,${0.5+pulse*0.3})`;
+    bctx.beginPath();
+    bctx.moveTo(LASER_X,BASE_Y+R*0.3);
+    bctx.lineTo(LASER_X,BASE_Y);
+    bctx.strokeStyle=laserCol; bctx.lineWidth=2;
+    bctx.shadowBlur=8; bctx.shadowColor='#ff5555';
+    bctx.stroke(); bctx.shadowBlur=0;
+    bctx.beginPath(); bctx.arc(LASER_X,BASE_Y,R*0.02,0,Math.PI*2);
+    bctx.fillStyle=laserCol; bctx.fill();
+
+    // Laser source box
+    const bx=LASER_X-R*0.12, by=BASE_Y+R*0.16;
+    bctx.fillStyle='rgba(20,5,5,0.9)'; bctx.fillRect(bx,by,R*0.24,R*0.16);
+    bctx.strokeStyle='rgba(255,85,85,0.5)'; bctx.lineWidth=0.8; bctx.strokeRect(bx,by,R*0.24,R*0.16);
+    bctx.font=`${Math.max(6,R*0.035)}px "IBM Plex Mono"`; bctx.textAlign='center';
+    bctx.fillStyle='rgba(255,120,120,0.8)';
+    bctx.fillText('Er FIBER',LASER_X,by+R*0.09);
+    bctx.fillText('1550nm',LASER_X,by+R*0.145);
+    bctx.textAlign='left';
+  }
+
+  // Radiation damage overlay
+  if(radEvent){
+    const rAlpha=Math.min(0.35,radTimer/30*0.35);
+    bctx.fillStyle=`rgba(255,51,51,${rAlpha*0.08})`;
+    bctx.fillRect(CX-R,CY-R,R*2,R);
+    bctx.font=`${Math.max(8,R*0.05)}px "IBM Plex Mono"`;
+    bctx.fillStyle=`rgba(79,195,247,${rAlpha*2.5})`;
+    bctx.fillText('CAVITY IMMUNE',CX-R*0.5,CY-R*0.4);
+  }
+
+  // Photons
+  bPhotons=bPhotons.filter(p=>p.age<p.maxAge+20);
+  for(const p of bPhotons){p.step(CX,CY,R,BASE_Y);p.draw(bctx);}
+
+  // Spawn
+  if(scenario!=='idle'&&frame%12===0&&bPhotons.filter(p=>p.alive).length<20){
+    const t=sweepStep/50;
+    const col=`rgb(${Math.round(55+t*200)},${Math.round(205-t*145)},${Math.round(255-t*210)})`;
+    const a=-Math.PI/2+(Math.random()-0.5)*0.5;
+    bPhotons.push(new BPhoton(LASER_X,BASE_Y-3,Math.cos(a)*2.4,Math.sin(a)*2.4,col));
+  }
+
+  // Labels
+  bctx.font=`${fs}px "IBM Plex Mono"`;
+  bctx.fillStyle='rgba(212,240,255,0.55)'; bctx.fillText('CVD DIAMOND',CX-R+4,CY-R-6);
+  bctx.fillStyle='rgba(52,201,184,0.55)'; bctx.fillText('GRAPHENE',CX-R*0.3,CY-R*0.1);
+  bctx.fillStyle='rgba(123,104,238,0.5)'; bctx.fillText('PHOTONIC SKIN',CX+SKIN_R*0.12,CY-SKIN_R*0.85);
+  bctx.fillStyle='rgba(240,204,112,0.55)'; bctx.fillText('GOLD MIRROR',CX-R+4,BASE_Y+20);
+}
+
+// ── Draw H100 ──────────────────────────────────────────────────
+function drawH100(){
+  const W=hC.width, H=hC.height;
+  hctx.clearRect(0,0,W,H);
+  hctx.fillStyle='#07080c'; hctx.fillRect(0,0,W,H);
+
+  const pad=W*0.06;
+  const dieW=W-pad*2, dieH=H*0.75;
+  const dieX=pad, dieY=(H-dieH)/2;
+  const fs=Math.max(6,W*0.025);
+
+  // PCB substrate
+  hctx.fillStyle='rgba(10,18,12,0.8)';
+  hctx.fillRect(dieX-pad*0.3,dieY+dieH*0.85,dieW+pad*0.6,H-dieY-dieH*0.85);
+
+  // Die outline
+  const dieGrad=hctx.createLinearGradient(dieX,dieY,dieX+dieW,dieY+dieH);
+  dieGrad.addColorStop(0,'rgba(20,35,20,0.95)');
+  dieGrad.addColorStop(1,'rgba(10,25,10,0.95)');
+  hctx.fillStyle=dieGrad; hctx.fillRect(dieX,dieY,dieW,dieH);
+  hctx.strokeStyle='rgba(118,255,3,0.4)'; hctx.lineWidth=1.5;
+  hctx.shadowBlur=10; hctx.shadowColor='rgba(118,255,3,0.3)';
+  hctx.strokeRect(dieX,dieY,dieW,dieH); hctx.shadowBlur=0;
+
+  // SM blocks — 132 SMs in H100, show 8×8 grid representatively
+  const smCols=8, smRows=5;
+  const smW=(dieW-pad*0.6)/smCols, smH=(dieH*0.55)/smRows;
+  const smStartX=dieX+pad*0.3, smStartY=dieY+dieH*0.06;
+
+  for(let r=0;r<smRows;r++){
+    for(let c=0;c<smCols;c++){
+      const sx=smStartX+c*smW, sy=smStartY+r*smH;
+      const idx=r*smCols+c;
+      const activity=heatMap[idx]||0;
+      const base=0.08;
+      hctx.fillStyle=`rgba(118,255,3,${base+activity*0.55})`;
+      hctx.fillRect(sx+1,sy+1,smW-2,smH-2);
+      if(activity>0.3){
+        hctx.strokeStyle=`rgba(118,255,3,${activity*0.6})`;
+        hctx.lineWidth=0.5; hctx.strokeRect(sx+1,sy+1,smW-2,smH-2);
+      }
+      // Tensor core sub-blocks
+      if(smW>20){
+        for(let tc=0;tc<4;tc++){
+          const tcx=sx+2+(tc%2)*(smW*0.45), tcy=sy+2+Math.floor(tc/2)*(smH*0.45);
+          hctx.fillStyle=`rgba(118,255,3,${base*0.5+activity*0.25})`;
+          hctx.fillRect(tcx,tcy,smW*0.42,smH*0.42);
+        }
+      }
+      // Decay
+      heatMap[idx]=Math.max(0,activity-0.025);
+    }
+  }
+
+  // HBM3 memory stacks
+  const hbmW=dieW*0.08, hbmH=dieH*0.3;
+  const hbmY=dieY+dieH*0.06;
+  for(let s=0;s<5;s++){
+    const hx=dieX+dieW*0.02+s*(hbmW+2);
+    const memActivity=scenario!=='idle'?0.3+Math.sin(frame*0.15+s)*0.25:0.08;
+    hctx.fillStyle=`rgba(79,195,247,${memActivity})`;
+    hctx.fillRect(hx,hbmY,hbmW,hbmH);
+    hctx.strokeStyle=`rgba(79,195,247,${memActivity*1.5})`;
+    hctx.lineWidth=0.5; hctx.strokeRect(hx,hbmY,hbmW,hbmH);
+    // Stack lines
+    for(let l=1;l<5;l++){
+      hctx.beginPath();
+      hctx.moveTo(hx,hbmY+l*hbmH/5); hctx.lineTo(hx+hbmW,hbmY+l*hbmH/5);
+      hctx.strokeStyle=`rgba(79,195,247,${memActivity*0.4})`; hctx.lineWidth=0.5; hctx.stroke();
+    }
+  }
+
+  // NVLink traces
+  const nlY=dieY+dieH*0.72;
+  for(let t=0;t<6;t++){
+    const tx=dieX+dieW*0.15+t*(dieW*0.12);
+    const active=scenario!=='idle'&&Math.random()<0.4;
+    hctx.beginPath(); hctx.moveTo(tx,nlY); hctx.lineTo(tx,nlY+dieH*0.12);
+    hctx.strokeStyle=active?'rgba(255,170,0,0.6)':'rgba(255,170,0,0.12)';
+    hctx.lineWidth=1.5; hctx.stroke();
+  }
+
+  // Radiation damage
+  if(radEvent){
+    const rAlpha=Math.min(0.6,radTimer/30*0.6);
+    // Draw radiation particle hits
+    for(let i=0;i<3;i++){
+      const rx=dieX+Math.random()*dieW, ry=dieY+Math.random()*dieH;
+      hctx.beginPath(); hctx.arc(rx,ry,3,0,Math.PI*2);
+      hctx.fillStyle=`rgba(255,51,51,${rAlpha*0.8})`;
+      hctx.shadowBlur=8; hctx.shadowColor='rgba(255,51,51,0.8)';
+      hctx.fill(); hctx.shadowBlur=0;
+      // Disable some SMs
+      const sr=Math.floor(Math.random()*smRows);
+      const sc_=Math.floor(Math.random()*smCols);
+      heatMap[sr*smCols+sc_]=-0.3;
+    }
+    hctx.font=`${Math.max(8,W*0.028)}px "IBM Plex Mono"`;
+    hctx.fillStyle=`rgba(255,51,51,${rAlpha})`;
+    hctx.fillText('BIT FLIP RISK',dieX+dieW*0.25,dieY+dieH*0.5);
+    hctx.fillStyle=`rgba(255,170,0,${rAlpha*0.8})`;
+    hctx.fillText('REQUIRING RAD-HARD VARIANT',dieX+dieW*0.08,dieY+dieH*0.62);
+  }
+
+  // Labels
+  hctx.font=`${fs}px "IBM Plex Mono"`;
+  hctx.fillStyle='rgba(118,255,3,0.5)'; hctx.fillText('SM ARRAY (132×)',smStartX,smStartY-4);
+  hctx.fillStyle='rgba(79,195,247,0.5)'; hctx.fillText('HBM3 80GB',dieX+2,hbmY+hbmH+12);
+  hctx.fillStyle='rgba(255,170,0,0.4)'; hctx.fillText('NVLink',dieX+dieW*0.14,nlY+dieH*0.14+8);
+  hctx.fillStyle='rgba(118,255,3,0.3)'; hctx.fillText('814mm² · 4nm TSMC · 80B transistors',dieX,dieY+dieH+16);
+
+  // Spawn SM activity when running
+  if(scenario!=='idle'&&frame%8===0){
+    const r_=Math.floor(Math.random()*smRows);
+    const c_=Math.floor(Math.random()*smCols);
+    const idx_=r_*smCols+c_;
+    if(heatMap[idx_]>=0)
+      heatMap[idx_]=Math.min(1,heatMap[idx_]+0.5+Math.random()*0.4);
+  }
+}
+
+// ── Draw signal flows ──────────────────────────────────────────
+function drawBetsySignal(){
+  const W=bsC.width, H=bsC.height;
+  bsctx.fillStyle='rgba(0,0,0,0.7)'; bsctx.fillRect(0,0,W,H);
+
+  const stages=['INPUT\n(turbulence)','LASER\nINJECT','CAVITY\nDYNAMICS','SKIN\nREADOUT','DECODER\nOUTPUT'];
+  const sw=W/stages.length;
+
+  for(let i=0;i<stages.length;i++){
+    const x=i*sw+sw*0.5;
+    const active=scenario!=='idle';
+    const pulse=active?(0.4+0.6*Math.abs(Math.sin(frame*0.1+i*0.8))):0.2;
+    bsctx.fillStyle=`rgba(79,195,247,${pulse*0.15})`;
+    bsctx.fillRect(i*sw+2,2,sw-4,H-4);
+    bsctx.strokeStyle=`rgba(79,195,247,${pulse*0.5})`;
+    bsctx.lineWidth=0.8; bsctx.strokeRect(i*sw+2,2,sw-4,H-4);
+    bsctx.font='6px "IBM Plex Mono"'; bsctx.textAlign='center';
+    bsctx.fillStyle=`rgba(79,195,247,${pulse*0.9})`;
+    const lines=stages[i].split('\n');
+    lines.forEach((l,li)=>bsctx.fillText(l,x,H*0.38+li*10));
+    if(i<stages.length-1){
+      bsctx.beginPath(); bsctx.moveTo(i*sw+sw-2,H/2); bsctx.lineTo((i+1)*sw+2,H/2);
+      bsctx.strokeStyle=`rgba(79,195,247,${pulse*0.6})`; bsctx.lineWidth=1.2; bsctx.stroke();
+    }
+  }
+  bsctx.textAlign='left';
+  // Power label
+  bsctx.font='7px "IBM Plex Mono"';
+  bsctx.fillStyle='rgba(0,255,136,0.6)';
+  bsctx.fillText('~0.6W total · 0W cavity (passive)',4,H-3);
+}
+
+function drawH100Signal(){
+  const W=hsC.width, H=hsC.height;
+  hsctx.fillStyle='rgba(0,0,0,0.7)'; hsctx.fillRect(0,0,W,H);
+
+  const stages=['INPUT\n(turbulence)','HBM3\nLOAD','TENSOR\nCORES','GEMM\nOP','OUTPUT\nSYMBOL'];
+  const sw=W/stages.length;
+
+  for(let i=0;i<stages.length;i++){
+    const x=i*sw+sw*0.5;
+    const active=scenario!=='idle';
+    const pulse=active?(0.4+0.6*Math.abs(Math.sin(frame*0.1+i*0.8+1.5))):0.2;
+    hsctx.fillStyle=`rgba(118,255,3,${pulse*0.12})`;
+    hsctx.fillRect(i*sw+2,2,sw-4,H-4);
+    hsctx.strokeStyle=`rgba(118,255,3,${pulse*0.45})`;
+    hsctx.lineWidth=0.8; hsctx.strokeRect(i*sw+2,2,sw-4,H-4);
+    hsctx.font='6px "IBM Plex Mono"'; hsctx.textAlign='center';
+    hsctx.fillStyle=`rgba(118,255,3,${pulse*0.9})`;
+    const lines=stages[i].split('\n');
+    lines.forEach((l,li)=>hsctx.fillText(l,x,H*0.38+li*10));
+    if(i<stages.length-1){
+      hsctx.beginPath(); hsctx.moveTo(i*sw+sw-2,H/2); hsctx.lineTo((i+1)*sw+2,H/2);
+      hsctx.strokeStyle=`rgba(118,255,3,${pulse*0.55})`; hsctx.lineWidth=1.2; hsctx.stroke();
+    }
+  }
+  hsctx.textAlign='left';
+  hsctx.font='7px "IBM Plex Mono"';
+  hsctx.fillStyle='rgba(255,51,51,0.6)';
+  hsctx.fillText('700W TDP · requires liquid cooling · incompatible with 6U CubeSat',4,H-3);
+}
+
+// ── Scenarios ──────────────────────────────────────────────────
+function setScenario(s){
+  scenario=s; radEvent=false; radTimer=0;
+  turbLevel=0; turbTarget=0;
+  document.querySelectorAll('.controls button').forEach(b=>b.classList.remove('active'));
+  const map={idle:'btnIdle',infer:'btnInfer',turb:'btnTurb',rad:'btnRad',compare:'btnCompare'};
+  // find by onclick
+  document.querySelectorAll('.controls button').forEach(b=>{
+    if(b.getAttribute('onclick')===`setScenario('${s}')`)b.classList.add('active');
+  });
+
+  if(s==='rad'){ radEvent=true; radTimer=0; }
+  if(s==='turb'){ turbTarget=1; }
+  if(s==='compare'||s==='infer'){ turbTarget=0.3; }
+  if(s==='idle'){ turbTarget=0; bPhotons=[]; }
+}
+
+// ── Main loop ──────────────────────────────────────────────────
+function loop(){
+  requestAnimationFrame(loop);
+  frame++;
+
+  // Sweep clock
+  if(scenario!=='idle'){
+    sweepTimer++;
+    if(sweepTimer>25){sweepTimer=0; sweepStep=(sweepStep+1)%50;}
+  }
+
+  // Rad timer
+  if(radEvent){ radTimer++; if(radTimer>80){radEvent=false; radTimer=0;} }
+
+  // Turb
+  turbLevel+=(turbTarget-turbLevel)*0.05;
+
+  drawBetsy();
+  drawH100();
+  drawBetsySignal();
+  drawH100Signal();
+
+  // Update metrics dynamically
+  if(scenario==='rad'){
+    document.getElementById('hPower').textContent='700W+';
+    document.getElementById('hRad').textContent='DAMAGE';
+    document.getElementById('hRad').className='m-val kill';
+    document.getElementById('bRad').textContent='IMMUNE';
+    document.getElementById('bRad').className='m-val go';
+  } else if(scenario==='turb'){
+    document.getElementById('bLatency').textContent='~100ns';
+    document.getElementById('hLatency').textContent='~5–10μs';
+  } else if(scenario==='idle'){
+    document.getElementById('hPower').textContent='700W';
+    document.getElementById('hRad').textContent='DEGRADES';
+    document.getElementById('hRad').className='m-val warn';
+    document.getElementById('bRad').textContent='NONE';
+    document.getElementById('bRad').className='m-val go';
+    document.getElementById('bLatency').textContent='~100ns';
+    document.getElementById('hLatency').textContent='~1–10μs';
+  }
+}
+
+loop();
+
+// ── Tooltips ───────────────────────────────────────────────────
+function handleHover(canvas, isH100, e){
+  const rect=canvas.getBoundingClientRect();
+  const mx=e.clientX-rect.left, my=e.clientY-rect.top;
+  const tip=document.getElementById('tip');
+  const W=canvas.clientWidth, H=canvas.clientHeight;
+  let txt='';
+
+  if(!isH100){
+    if(my>H*0.8&&my<H*0.95)
+      txt='Gold flat base + dielectric mirror\nR > 99.9% · Planar cavity end\nLaser input port';
+    else if(mx>W*0.35&&mx<W*0.65&&my<H*0.3)
+      txt='CVD diamond hemisphere\nn = 2.417 · 25–30mm\nElement Six optical grade';
+    else if(my<H*0.15)
+      txt='Electronic/photonic skin layer\n~400 detector channels\nEvanescent leakage → M_total rows';
+    else if(my>H*0.2&&my<H*0.75)
+      txt='3D volumetric cavity interior\nGraphene honeycomb + scatterers\nBerry-Robnik mixed phase space\n0W passive — laser is the system power';
+  } else {
+    if(mx<W*0.2&&my<H*0.45)
+      txt='HBM3 memory stacks · 80GB\n3.35 TB/s bandwidth\nWeights loaded each inference';
+    else if(mx>W*0.15&&my<H*0.7)
+      txt='Streaming Multiprocessors (132×)\nEach contains 4 tensor core blocks\n~3958 TFLOPS BF16\n700W · requires liquid cooling';
+    else if(my>H*0.65&&my<H*0.8)
+      txt='NVLink interconnect\n900 GB/s bidirectional\nMulti-GPU scale-out';
+    else if(my>H*0.8)
+      txt='4nm TSMC N4 process\n80 billion transistors · 814mm²\n~$30,000–$40,000 per unit';
+  }
+
+  if(txt){
+    tip.style.opacity='1';
+    tip.style.left=(e.clientX+14)+'px';
+    tip.style.top=(e.clientY-8)+'px';
+    tip.innerHTML=txt.replace(/\n/g,'<br>');
+  } else tip.style.opacity='0';
+}
+
+bC.addEventListener('mousemove',e=>handleHover(bC,false,e));
+hC.addEventListener('mousemove',e=>handleHover(hC,true,e));
+[bC,hC].forEach(c=>c.addEventListener('mouseleave',()=>{document.getElementById('tip').style.opacity='0';}));
+</script>
+</body>
+</html>
